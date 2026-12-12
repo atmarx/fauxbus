@@ -21,7 +21,7 @@ def test_index_names_itself(fx):
         "transfer v0.10 (endpoint_manager task monitoring, guest-collection permissions)",
         "gcs manager api (guest collections, user credentials) at /gcs/<endpoint id>/api/",
     ]
-    assert doc["sdk_pin"] == "4.8.1"
+    assert doc["sdk_pin"] == "4.11.0"
     # A harness needs to know which auth posture it is talking to before
     # it decides whether to fetch a token or just make one up.
     assert doc["require_issued_tokens"] is False

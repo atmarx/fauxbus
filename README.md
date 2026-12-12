@@ -32,7 +32,7 @@ a 429 on exactly the request where your retry logic needs exercise, an
 identity that is already in the group, a batch action that partially
 fails the way the real service partially fails.
 
-**Status: early but real.**  Imitated today, against globus-sdk 4.8.1:
+**Status: early but real.**  Imitated today, against globus-sdk 4.11.0:
 
 - **Groups** — the complete `GroupsClient` surface: all fourteen
   methods, all eleven batch membership verbs.

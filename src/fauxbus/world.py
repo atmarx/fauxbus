@@ -175,20 +175,91 @@ def _require_mapping(value: Any, what: str) -> dict[str, Any]:
     return value
 
 
+def _groups_iso(seconds: int) -> str:
+    """World-clock seconds in the Groups wire format, which differs from Transfer's.
+
+    RECORDED (testing/data/groups/batch_membership_action.py, globus-sdk
+    4.11.0): ``2025-01-14T18:31:12.000000+00:00``.  Groups always prints
+    six digits of microseconds, even when they are all zero.  Transfer's
+    recorded timestamps have none (see ``_iso`` below).  Two services of
+    one platform, two spellings of a timestamp.  A consumer that parses
+    with ``datetime.fromisoformat`` won't notice the difference.  A
+    consumer that compares strings will, which is why each surface
+    copies its own recording instead of sharing one helper.
+    """
+    return datetime.fromtimestamp(seconds, tz=UTC).isoformat(timespec="microseconds")
+
+
 @dataclass
 class Membership:
+    """One identity's standing in one group.
+
+    The first four fields are the membership itself.  The last three are
+    its history, and exist because globus-sdk 4.11.0 recorded what a
+    batch action answers with: the full membership, ten fields wide (see
+    ``full_doc``).  Times are world-clock seconds, like everything else
+    in Fauxbus that has a time.  They move only when the test ticks.
+    """
+
     identity_id: str
     username: str
     role: str
     status: str
+    # When this membership last changed: any batch verb that succeeds on
+    # it stamps the world clock here, and so does group creation.
+    updated: int = 0
+    # Set only by `invite`, and kept through accept and decline, which is
+    # how the recording shows an accepted invitation: status "active",
+    # invite_time still there.
+    invite_time: int | None = None
+    invite_email_address: str | None = None
 
     def doc(self, group_id: str) -> dict[str, Any]:
+        """The short form: five fields.
+
+        RECORDED as the ``my_memberships`` entry in every Groups fixture
+        (testing/data/groups/_common.py).  Used for ``my_memberships``
+        and for ``include=memberships``.  Whether the real service puts
+        the long form in ``include=memberships`` is on the recording
+        list (SPEC, "Grades of truth"); no fixture shows it either way.
+        """
         return {
             "group_id": group_id,
             "identity_id": self.identity_id,
             "username": self.username,
             "role": self.role,
             "status": self.status,
+        }
+
+    def full_doc(self, group_id: str, membership_fields: dict[str, Any]) -> dict[str, Any]:
+        """The long form: what a batch membership action answers with, per entry.
+
+        RECORDED key set and value shapes: testing/data/groups/
+        batch_membership_action.py (globus-sdk 4.11.0), the accept and
+        decline responses.  The conformance suite reads that key set out
+        of the fixture itself, so this method cannot drift from it
+        quietly.
+
+        What the recording cannot say, because it only shows an accepted
+        and a declined invitation:
+        - ``status_reason`` is null in both.  No SDK request can set it
+          (``BatchMembershipActions`` has no such argument), so Fauxbus
+          always answers null.  PROVISIONAL.
+        - ``invite_email_address`` and ``invite_time`` for a membership
+          that never was an invitation (add, join, request_join).
+          Fauxbus answers null for both.  PROVISIONAL.
+        - ``membership_fields`` is ``{}`` in the recording.  Fauxbus
+          answers what the identity stored with ``set_membership_fields``,
+          the same object ``get_membership_fields`` returns.  PROVISIONAL,
+          but it would be odd for one service to keep two copies.
+        """
+        return {
+            **self.doc(group_id),
+            "status_reason": None,
+            "invite_email_address": self.invite_email_address,
+            "invite_time": None if self.invite_time is None else _groups_iso(self.invite_time),
+            "updated": _groups_iso(self.updated),
+            "membership_fields": dict(membership_fields),
         }
 
 
@@ -862,6 +933,26 @@ class GuestCollection:
     permissions: dict[str, AccessRule] = field(default_factory=dict)
 
 
+def _membership_state(m: Membership) -> dict[str, Any]:
+    """One membership as the state dump writes it, and as a seed reads it back.
+
+    ``updated`` is always written.  The two invitation fields are written
+    only when set, so a membership that never was an invitation dumps the
+    same three-plus-one keys it always did.
+    """
+    doc: dict[str, Any] = {
+        "username": m.username,
+        "role": m.role,
+        "status": m.status,
+        "updated": m.updated,
+    }
+    if m.invite_time is not None:
+        doc["invite_time"] = m.invite_time
+    if m.invite_email_address is not None:
+        doc["invite_email_address"] = m.invite_email_address
+    return doc
+
+
 def _refuse_unknown_keys(doc: dict[str, Any], known: frozenset[str] | set[str], what: str) -> None:
     """A seed record's typo is refused by name, the way an unknown section is."""
     unknown = sorted(set(doc) - set(known))
@@ -1021,6 +1112,20 @@ class World:
         return placeholder_username(identity_id)
 
     # ------------------------------------------------- the identities lookup
+
+    def _invite_address_for(self, identity_id: str) -> str:
+        """Where an invitation to this identity went, for ``invite_email_address``.
+
+        PROVISIONAL.  The recording shows an invitation's address equal
+        to the invitee's username (both ``claptrap@globus.org``), and an
+        SDK invite names identities, never addresses.  So Fauxbus uses
+        the seeded account's email when it has one, and the username
+        otherwise.  For the usual seeded person these are the same.
+        """
+        identity = self.account_identity(identity_id)
+        if identity is not None and identity.email:
+            return identity.email
+        return self.username_for(identity_id)
 
     def account_identity(self, identity_id: str) -> GlobusIdentity | None:
         """The seeded identity with this UUID, from whichever account holds it."""
@@ -2195,6 +2300,7 @@ class World:
             username=caller.username,
             role="admin",
             status="active",
+            updated=self.clock,
         )
         self.groups[group.id] = group
         return group
@@ -2315,10 +2421,18 @@ class World:
     ) -> dict[str, Any]:
         """Apply a batch membership document; partial success by design.
 
-        PROVISIONAL response shape (the top recording priority): each verb
-        key maps to the resulting membership documents; failures collect
-        under "errors" as {verb: [{identity_id, code, detail}]}.  HTTP 200
-        either way — partial success is the service's signature move.
+        RECORDED since globus-sdk 4.11.0 (batch_membership_action.py):
+        each verb key maps to a list of the resulting memberships, in
+        the long form (``Membership.full_doc``).  The recording shows
+        ``accept`` and ``decline``; the other verbs are assumed to answer
+        the same way, which is PROVISIONAL but is the only reading that
+        doesn't invent a second shape.
+
+        Still PROVISIONAL, and now the top recording priority in this
+        method: failures, which collect under "errors" as
+        {verb: [{identity_id, code, detail}]}.  No fixture shows a
+        failed entry.  HTTP 200 either way, because partial success is
+        the service's signature move.
         """
         group = self.get_group(group_id, caller)
         if not isinstance(actions, dict) or not actions:
@@ -2346,7 +2460,16 @@ class World:
                 target = _require_uuid(str(entry["identity_id"]), "identity_id")
                 try:
                     membership = self._apply_verb(caller, group, verb, target, entry)
-                    results.setdefault(verb, []).append(membership.doc(group.id))
+                    # Every verb that succeeds changes the membership
+                    # (even a change_role to the role it already had is
+                    # a write the caller asked for), so the stamp lives
+                    # here once rather than in every branch of _apply_verb.
+                    membership.updated = self.clock
+                    results.setdefault(verb, []).append(
+                        membership.full_doc(
+                            group.id, group.membership_fields.get(target, {})
+                        )
+                    )
                 except ApiError as err:
                     errors.setdefault(verb, []).append(
                         {"identity_id": target, "code": err.code, "detail": err.detail}
@@ -2421,6 +2544,8 @@ class World:
             if role == "admin" and not group.is_admin(caller.identity_id):
                 raise ApiError(403, "FORBIDDEN", "inviting an admin requires the admin role")
             new = Membership(target, self.username_for(target), role, "invited")
+            new.invite_time = self.clock
+            new.invite_email_address = self._invite_address_for(target)
             group.memberships[target] = new
             return new
 
@@ -4845,8 +4970,7 @@ class World:
                     "session_timeouts": dict(g.session_timeouts),
                     "policies": dict(g.policies),
                     "memberships": {
-                        i: {"username": m.username, "role": m.role, "status": m.status}
-                        for i, m in sorted(g.memberships.items())
+                        i: _membership_state(m) for i, m in sorted(g.memberships.items())
                     },
                     "membership_fields": {
                         i: dict(f) for i, f in sorted(g.membership_fields.items())
@@ -5067,11 +5191,27 @@ class World:
                     raise validation_error(
                         f"seed membership status {status!r} is not one of {STATUSES}"
                     )
+                # The history fields are optional in a seed.  A seed
+                # written before they existed loads as "last changed when
+                # the world was seeded, never an invitation", and the
+                # state dump writes them back out, so the round trip
+                # stays exact either way.
+                invite_time = m.get("invite_time")
                 group.memberships[identity_id] = Membership(
                     identity_id=identity_id,
                     username=str(m.get("username") or placeholder_username(identity_id)),
                     role=role,
                     status=status,
+                    updated=_require_int(
+                        m.get("updated", self.clock), f"group {gid} membership {identity_id} updated"
+                    ),
+                    invite_time=None
+                    if invite_time is None
+                    else _require_int(invite_time, f"group {gid} membership {identity_id} invite_time"),
+                    invite_email_address=_optional_str(
+                        m.get("invite_email_address"),
+                        f"group {gid} membership {identity_id} invite_email_address",
+                    ),
                 )
             for identity_id, fields in _require_mapping(
                 g.get("membership_fields"), f"group {gid} membership_fields"

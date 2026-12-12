@@ -112,9 +112,19 @@ guidepost: if `GroupsClient` has a method, Fauxbus answers it.
   `add`, `invite`, `accept`, `decline`, `approve`, `reject`, `join`,
   `leave`, `remove`, `change_role`, `request_join` — with per-identity
   success/failure results in the response document, the way the real
-  service partially succeeds.  Membership statuses as Globus defines
-  them: `active`, `invited`, `pending`, `rejected`, `removed`, `left`,
-  `declined`.
+  service partially succeeds.  Each successful entry is the **long-form
+  membership**: the five short-form fields plus `status_reason`,
+  `invite_email_address`, `invite_time`, `updated` and
+  `membership_fields`.  This is RECORDED since globus-sdk 4.11.0
+  (`testing/data/groups/batch_membership_action.py`), and timestamps use
+  the Groups spelling, `2025-01-14T18:31:12.000000+00:00`, on the logical
+  clock.  `my_memberships` and `include=memberships` keep the recorded
+  five-field short form.  A seed's membership may carry `updated`,
+  `invite_time` (both world-clock seconds) and `invite_email_address`.
+  Without them it loads as "changed at the seeded clock, never an
+  invitation", and the state dump writes them back.  Membership statuses
+  as Globus defines them: `active`, `invited`, `pending`, `rejected`,
+  `removed`, `left`, `declined`.
 - Roles as Globus defines them (`admin`, `manager`, `member`) with the
   real service's rules about who may perform which action — including
   the guardrails: managers cannot touch admins, the last admin cannot
@@ -147,9 +157,11 @@ code says which:
 3. **Provisional** — Fauxbus's best inference where neither exists,
    marked `PROVISIONAL` in code.  Every provisional behavior is an open
    conformance obligation: the tether run against the real service either
-   promotes it or corrects it.  The batch-action response document is the
-   most prominent provisional today and the top priority for the first
-   recording session.
+   promotes it or corrects it.  The batch-action response document was
+   the most prominent provisional until globus-sdk 4.11.0 recorded it
+   (2026-12-12): the top level and the long-form entry are RECORDED now.
+   Its failure entries are not, and they lead the recording list
+   (item 34).
 
 Auth's grades were audited on 2026-08-24 against the fixtures shipped in
 `globus_sdk/testing/data/auth/`, before any of it was built — cheaper to
@@ -410,6 +422,25 @@ not have asked before the code existed:
     of Globus's rule, not a recording — for the calling identity alone,
     not its linked identities.  Markers in `World.submit_transfer_as`
     and `World.group_closure`.
+
+The batch fix of 2026-12-12 promoted the batch-action document and
+left three questions behind it:
+
+34. **What a failed batch entry looks like.**  globus-sdk 4.11.0
+    records only successes.  Fauxbus collects failures under `errors`
+    as `{verb: [{identity_id, code, detail}]}`, and nothing recorded
+    says the real service does.  This is now the most consequential
+    Groups provisional, because partial failure is the case a consumer
+    writes code for.  Docstring of `World.batch_action`.
+35. **Whether `include=memberships` answers the long form.**  The
+    recording shows the short form for `my_memberships` and the long
+    form for batch actions, and has nothing for `include=memberships`.
+    Fauxbus keeps it short.  `Membership.doc`.
+36. **The long form's fields for a membership that was never an
+    invitation**: `invite_email_address` and `invite_time` null after
+    `add`, `join` or `request_join`, `status_reason` always null, and
+    `membership_fields` being the same object `get_membership_fields`
+    returns.  `Membership.full_doc`.
 
 And `identity_set`, already at the top of this list since v0.2.15, now
 has code to point at: its entry shape and its order are two
@@ -1704,6 +1735,33 @@ project imitates the API's behavior for local testing only, and the name is
 a confession, not an infringement: it's *faux*.
 
 ## Changelog
+
+- **0.7.0.dev0** (unreleased, 2026-12-12) — **Batch membership actions
+  answer the recorded long form, and the SDK contract moves to
+  4.11.0.**  This finishes the sweep below.  globus-sdk 4.11.0 ships
+  the first recorded batch-membership response, and it confirmed the
+  top level Fauxbus had guessed (`{verb: [membership, ...]}`).  It also
+  showed each entry ten fields wide where Fauxbus sent five.  Each
+  successful entry now carries `status_reason`, `invite_email_address`,
+  `invite_time`, `updated` and `membership_fields`.  The two times run
+  on the logical clock in the Groups spelling, six microsecond digits
+  and `+00:00`, which is not Transfer's.  `updated` is stamped by every
+  verb that succeeds and by group creation.  `invite_time` and the
+  address are set by `invite` and kept through accept and decline, as
+  the recording shows.  The short form stays where it is recorded short:
+  `my_memberships`, and `include=memberships` until a recording says
+  otherwise.  The state dump writes `updated` for every membership, and
+  the invitation fields when set.  Seeds without them still load, so
+  `examples/seed.json` gained three `updated` lines and nothing else.
+  The conformance test reads the key set from the SDK's own fixture,
+  like the Transfer task test, so the two can't drift apart quietly.
+  It fails against the old five-field shape (checked).  Contract: pin,
+  `CONTRACT_SDK_VERSION`, `SDK_PIN` and README all say 4.11.0.  The
+  4.8.1-to-4.11.0 diff of `testing/data/` held one new fixture, this
+  one, plus typing-only edits.  Citations elsewhere that name 4.8.1
+  are still true: each names the release it was read from.  Recording
+  list items 34–36 are new: batch failure entries, `include=memberships`,
+  and the long form for non-invitations.  421 tests.
 
 - **0.7.0.dev0** (unreleased, 2026-12-12) — **Dependency sweep: the
   image moves to Python 3.14, and the scanner to grype v0.122.1.**  A

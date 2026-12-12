@@ -58,7 +58,7 @@ dev = [
 # because this project has now shipped three separate bugs whose whole
 # shape was "the claim and the reality drifted and no test compared them."
 conformance = [
-    "globus-sdk==4.8.1",
+    "globus-sdk==4.11.0",
 ]
 
 [project.scripts]

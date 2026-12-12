@@ -76,16 +76,19 @@
         "00000000-0000-4000-8000-00000000000a": {
           "role": "admin",
           "status": "active",
+          "updated": 1767225600,
           "username": "alice@example.org"
         },
         "00000000-0000-4000-8000-00000000000b": {
           "role": "member",
           "status": "active",
+          "updated": 1767225600,
           "username": "bob@example.org"
         },
         "00000000-0000-4000-8000-0000000c11e7": {
           "role": "admin",
           "status": "active",
+          "updated": 1767225600,
           "username": "00000000-0000-4000-8000-0000000c11e7@clients.auth.globus.org"
         }
       },

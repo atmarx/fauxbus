@@ -13,10 +13,16 @@ deterministic failure on demand via the /_fauxbus/ control plane.
 # talking to, and a stale answer sends them looking in the wrong place.
 __version__ = "0.7.0.dev0"
 
-# The globus-sdk version whose GroupsClient surface v0.1 imitates.
-# Response shapes marked "recorded" in this codebase come from fixtures
-# shipped inside this SDK release (globus_sdk/testing/data/groups/).
-SDK_PIN = "4.8.1"
+# The globus-sdk version Fauxbus is held to: the conformance suite runs
+# the real client at exactly this version.  Response shapes marked
+# "recorded" come from fixtures shipped inside the SDK
+# (globus_sdk/testing/data/), and each citation names the release it was
+# read from.  4.8.1 from v0.1 until 2026-12-12.  4.11.0 since then, the
+# release that first recorded the batch membership response.  Bumping is
+# deliberate (see pyproject's conformance extra).  Diff testing/data/
+# between the two releases first, because a new fixture can be a new
+# obligation.
+SDK_PIN = "4.11.0"
 
 # What Fauxbus imitates, said once.  Three places tell a person what
 # this build covers: `GET /_fauxbus/` on the wire, `fauxbus version` on

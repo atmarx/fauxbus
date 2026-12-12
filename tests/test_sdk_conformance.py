@@ -94,10 +94,10 @@ from fauxbus.ids import identity_id_for_token  # noqa: E402
 from fauxbus.testing import running_fauxbus  # noqa: E402
 
 # The stated SDK contract version, as one literal.  SPEC.md and README
-# both say Fauxbus imitates globus-sdk 4.8.1; pyproject pins it exactly.
+# both say Fauxbus imitates globus-sdk 4.11.0; pyproject pins it exactly.
 # This is the third copy of that fact, and the only one a test can check
 # — which is the point.  Keep all three in step when bumping.
-CONTRACT_SDK_VERSION = "4.8.1"
+CONTRACT_SDK_VERSION = "4.11.0"
 
 
 def test_installed_sdk_is_the_stated_contract_version():
@@ -185,6 +185,105 @@ def test_batch_membership_actions_payload(client):
     result = client.batch_membership_action(gid, batch)
     assert result["add"][0]["status"] == "active"
     assert result["invite"][0]["role"] == "manager"
+
+
+def recorded_batch_membership_keys() -> set[str]:
+    """The long-form membership's key set, read from the SDK's own fixture.
+
+    globus-sdk 4.11.0 shipped the first recording of a batch membership
+    response (testing/data/groups/batch_membership_action.py), which
+    finally grounds what was SPEC's most prominent PROVISIONAL.  Read
+    with ``ast`` for the same reason as ``recorded_task_keys``: importing
+    ``globus_sdk.testing`` pulls in ``responses``.  The membership is the
+    dict literal carrying ``invite_time``, the one key the short form
+    lacks.  Every such literal in the file must agree, or the recording
+    itself is inconsistent and this test should say so.
+    """
+    source = (
+        Path(globus_sdk.__file__).parent / "testing/data/groups/batch_membership_action.py"
+    ).read_text()
+    found: list[set[str]] = []
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Dict):
+            keys = {k.value for k in node.keys if isinstance(k, ast.Constant)}
+            if "invite_time" in keys:
+                found.append(keys)
+    assert found, "no membership document in the SDK's batch_membership_action fixture"
+    assert all(keys == found[0] for keys in found), found
+    return found[0]
+
+
+def _groups_time(text: str) -> dt.datetime:
+    # RECORDED format: six microsecond digits and an explicit +00:00,
+    # e.g. "2025-01-14T18:31:12.000000+00:00".  Checked as a string, not
+    # just parsed, because a consumer comparing strings would see a
+    # difference that fromisoformat() hides.
+    assert len(text) == len("2025-01-14T18:31:12.000000+00:00"), text
+    assert text.endswith("+00:00") and text[19] == ".", text
+    return dt.datetime.fromisoformat(text)
+
+
+def test_batch_membership_entries_carry_the_recorded_long_form(fx):
+    """Invite, then accept and decline: the two verbs 4.11.0 recorded.
+
+    The clock ticks between steps so ``invite_time`` and ``updated``
+    can't pass by being equal by accident.  An accepted invitation keeps
+    its ``invite_time``, as the recording shows.  ``updated`` moves.
+    """
+    alice = GroupsManager(sdk_client(fx.base_url))
+    gid = alice.create_group("Long Form", "the recorded shape")["id"]
+    keys = recorded_batch_membership_keys()
+    dave_id = identity_id_for_token("t-dave")
+    erin_id = identity_id_for_token("t-erin")
+
+    fx.post("/_fauxbus/tick", {"seconds": 60})
+    invited = alice.invite_member(gid, dave_id)["invite"][0]
+    alice.invite_member(gid, erin_id)
+    assert set(invited) == keys
+    invite_time = _groups_time(invited["invite_time"])
+    assert invite_time == dt.datetime(1970, 1, 1, 0, 1, tzinfo=dt.UTC)
+    assert _groups_time(invited["updated"]) == invite_time
+    assert invited["status_reason"] is None
+    assert invited["invite_email_address"] == invited["username"]
+    assert invited["membership_fields"] == {}
+
+    fx.post("/_fauxbus/tick", {"seconds": 60})
+    dave = GroupsManager(sdk_client(fx.base_url, "t-dave"))
+    accepted = dave.accept_invite(gid, dave_id)["accept"][0]
+    assert set(accepted) == keys
+    assert accepted["status"] == "active"
+    assert _groups_time(accepted["invite_time"]) == invite_time
+    assert _groups_time(accepted["updated"]) == invite_time + dt.timedelta(seconds=60)
+    assert accepted["invite_email_address"] == invited["invite_email_address"]
+
+    erin = GroupsManager(sdk_client(fx.base_url, "t-erin"))
+    declined = erin.decline_invite(gid, erin_id)["decline"][0]
+    assert set(declined) == keys
+    assert declined["status"] == "declined"
+    assert declined["invite_time"] is not None
+
+
+def test_batch_membership_long_form_for_verbs_the_recording_does_not_show(fx):
+    """Every verb answers the long form.  A membership that was never an
+    invitation has null invitation fields (both PROVISIONAL), and
+    ``membership_fields`` is what the member stored, not a second copy."""
+    alice = GroupsManager(sdk_client(fx.base_url))
+    gid = alice.create_group("Long Form", "")["id"]
+    bob_id = identity_id_for_token("t-bob")
+    added = alice.add_member(gid, bob_id)["add"][0]
+    assert set(added) == recorded_batch_membership_keys()
+    assert added["invite_time"] is None and added["invite_email_address"] is None
+
+    bob = sdk_client(fx.base_url, "t-bob")
+    bob.set_membership_fields(gid, {"department": "Night Shift"})
+    promoted = alice.change_role(gid, bob_id, "manager")["change_role"][0]
+    assert promoted["membership_fields"] == {"department": "Night Shift"}
+
+    # The short form is untouched where the recording shows it short.
+    (group,) = [g for g in bob.get_my_groups() if g["id"] == gid]
+    assert set(group["my_memberships"][0]) == {
+        "group_id", "identity_id", "username", "role", "status",
+    }
 
 
 def test_group_policies_payload(client):
