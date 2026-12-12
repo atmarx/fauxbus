@@ -1705,6 +1705,31 @@ a confession, not an infringement: it's *faux*.
 
 ## Changelog
 
+- **0.7.0.dev0** (unreleased, 2026-12-12) — **Dependency sweep: the
+  image moves to Python 3.14, and the scanner to grype v0.122.1.**  A
+  month without a build meant the next one would have gone red: a fresh
+  `--pull` brought new busybox, SQLite and CPython findings, and every
+  old ack expired with its package, as `.grype.yaml` designs them to.
+  Each finding was read again.  One had a fix on a released line
+  (CVE-2026-124249, cookiejar, fixed in 3.14.11), so the image moved to
+  `python:3.14-alpine` instead of acking it.  The suite was green on
+  3.14.11 first, and 3.14 joins the CI matrix and the classifiers.  The
+  rest have no released fix and reach nothing Fauxbus runs: busybox's
+  ash and awk, SQLite's CLI, and stdlib modules that are absent from
+  `sys.modules` after every fauxbus module is imported in the image.
+  They are acked, each pinned to its exact version.  CI's grype moved
+  from v0.112.0 (October) to v0.122.1.  Nothing on the wire changed.
+  **The SDK contract stays at 4.8.1 for now, deliberately.**  4.11.0
+  passes the whole suite apart from the version tripwire, but it ships
+  the first recorded fixture for the batch membership response
+  (`testing/data/groups/batch_membership_action.py`).  That confirms the
+  top level (`{verb: [membership, ...]}`), and it shows five fields per
+  membership that Fauxbus does not return: `status_reason`,
+  `invite_email_address`, `invite_time`, `updated` and
+  `membership_fields`.  Bumping the pin before that is fixed would
+  claim a contract the fake doesn't meet, so the bump and the fix land
+  together.
+
 - **0.7.0.dev0** (unreleased, 2026-11-10) — **The boot banner reads
   the shared list.**  0.6.0 joined the wire's `imitates` and
   `fauxbus version` on one tuple and said, in a comment, that those

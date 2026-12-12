@@ -30,74 +30,85 @@
 #
 # Verified against grype v0.112.0 (the CI pin) on 2026-10-10: a rule
 # pinned to the wrong version does not suppress, and `reason` survives
-# into the output.
+# into the output.  Re-verified on v0.122.1 when CI moved to it on
+# 2026-12-12: same config, same behavior.
+#
+# 2026-12-12 sweep: the base moved (python 3.13.18 -> 3.14.11, busybox
+# 1.37.0-r31 -> 1.38.0-r9, sqlite-libs 3.53.4-r0 -> 3.54.1-r0), every
+# old pin expired as designed, and each finding was read again.  Eight
+# of the nine SQLite CVEs and the busybox wget one are fixed in the new
+# packages and their entries are gone.  CVE-2026-124249 (cookiejar) had
+# a fix on 3.14, so the image moved to 3.14 rather than acking it (see
+# the Containerfile).  What is left below has no fix in any released
+# version of its line.
 
 ignore:
-  # --- busybox wget: request-line injection via raw CR/LF in the URL ---
-  # Fauxbus never runs wget.  The image's own healthcheck uses Python's
-  # urllib, and the entrypoint uses only busybox's `sh`.  ssl_client is
-  # wget's HTTPS helper, so it is unreachable for the same reason.
-  # Alpine has published no fix yet (blank fix state).
-  - vulnerability: CVE-2025-60876
-    package: { name: busybox, version: 1.37.0-r31 }
-    reason: "2026-10-10 ash: wget applet, never invoked by Fauxbus (healthcheck is urllib, entrypoint is sh). No Alpine fix yet."
-  - vulnerability: CVE-2025-60876
-    package: { name: busybox-binsh, version: 1.37.0-r31 }
-    reason: "2026-10-10 ash: wget applet, never invoked by Fauxbus (healthcheck is urllib, entrypoint is sh). No Alpine fix yet."
-  - vulnerability: CVE-2025-60876
-    package: { name: ssl_client, version: 1.37.0-r31 }
-    reason: "2026-10-10 ash: wget's HTTPS helper, unreachable because Fauxbus never invokes wget. No Alpine fix yet."
+  # --- busybox: ash shell and awk, no Alpine fix yet ------------------
+  # Two heap overflows in the ash shell's field splitting and command
+  # evaluation, and a use-after-free in awk, all reached by a crafted
+  # script or input.  The only shell code in the image is our own
+  # entrypoint, baked in at build time, which runs one `exec` with the
+  # operator's arguments.  No untrusted party writes shell input, and
+  # nothing in Fauxbus calls awk.  ssl_client carries busybox's version
+  # because it is built from the same source, but it is wget's TLS
+  # helper, not a shell.  Checked 2026-12-12 in the 3.14 image.
+  - vulnerability: CVE-2026-38753
+    package: { name: busybox, version: 1.38.0-r9 }
+    reason: "2026-12-12 ash: awk use-after-free via a crafted AWK script. Fauxbus never runs awk. No Alpine fix yet."
+  - vulnerability: CVE-2026-38753
+    package: { name: busybox-binsh, version: 1.38.0-r9 }
+    reason: "2026-12-12 ash: awk use-after-free via a crafted AWK script. Fauxbus never runs awk. No Alpine fix yet."
+  - vulnerability: CVE-2026-38753
+    package: { name: ssl_client, version: 1.38.0-r9 }
+    reason: "2026-12-12 ash: awk bug attributed to busybox's source package; ssl_client is wget's TLS helper and never runs. No Alpine fix yet."
+  - vulnerability: CVE-2026-38754
+    package: { name: busybox, version: 1.38.0-r9 }
+    reason: "2026-12-12 ash: ash ifsbreakup() overflow via crafted shell input. The only shell input is our baked-in entrypoint (one exec). No Alpine fix yet."
+  - vulnerability: CVE-2026-38754
+    package: { name: busybox-binsh, version: 1.38.0-r9 }
+    reason: "2026-12-12 ash: ash ifsbreakup() overflow via crafted shell input. The only shell input is our baked-in entrypoint (one exec). No Alpine fix yet."
+  - vulnerability: CVE-2026-38754
+    package: { name: ssl_client, version: 1.38.0-r9 }
+    reason: "2026-12-12 ash: ash bug attributed to busybox's source package; ssl_client contains no shell. No Alpine fix yet."
+  - vulnerability: CVE-2026-38755
+    package: { name: busybox, version: 1.38.0-r9 }
+    reason: "2026-12-12 ash: ash evalcommand() overflow via crafted shell input. The only shell input is our baked-in entrypoint (one exec). No Alpine fix yet."
+  - vulnerability: CVE-2026-38755
+    package: { name: busybox-binsh, version: 1.38.0-r9 }
+    reason: "2026-12-12 ash: ash evalcommand() overflow via crafted shell input. The only shell input is our baked-in entrypoint (one exec). No Alpine fix yet."
+  - vulnerability: CVE-2026-38755
+    package: { name: ssl_client, version: 1.38.0-r9 }
+    reason: "2026-12-12 ash: ash bug attributed to busybox's source package; ssl_client contains no shell. No Alpine fix yet."
 
-  # --- CPython: fixes only on unreleased lines ------------------------
-  # Grype reports these as "fixed", but the fixes landed in 3.15/3.16
-  # pre-releases and no 3.13 release carries them, so a rebuild cannot
-  # clear them.  Re-acked 2026-11-07 when the base moved 3.13.16 ->
-  # 3.13.18 and the old pins expired as designed.  CVE-2026-12345
-  # (tempfile) no longer matches on 3.13.18, so its ack is gone.
+  # --- CPython 3.14.11: fixes only on unreleased lines -----------------
+  # Grype reports these as "fixed", but only in 3.15/3.16 pre-releases,
+  # so no rebuild on a released line can clear them.  Each module named
+  # below was checked absent from sys.modules after importing every
+  # fauxbus module inside the 3.14 image, 2026-12-12.  Two are carried
+  # over from 3.13.18 (poplib, getaddrinfo) and re-pinned.
   - vulnerability: CVE-2025-15367
-    package: { name: python, version: 3.13.18 }
-    reason: "2026-11-07 ash: poplib command injection. Fauxbus never imports poplib (checked in the image: not in sys.modules after importing every fauxbus module). Fixed only in 3.15.0a6."
+    package: { name: python, version: 3.14.11 }
+    reason: "2026-12-12 ash: poplib command injection. Fauxbus never imports poplib (absent from sys.modules in the image). Fixed only in 3.15.0a6."
   - vulnerability: CVE-2026-116566
-    package: { name: python, version: 3.13.18 }
-    reason: "2026-11-07 ash: getaddrinfo accepts NUL bytes in host/port. Fauxbus only resolves its own bind address and the test author's own base_url; no untrusted party supplies a hostname. Fixed only in 3.16.0."
+    package: { name: python, version: 3.14.11 }
+    reason: "2026-12-12 ash: getaddrinfo accepts NUL bytes in host/port. Fauxbus only resolves its own bind address and the test author's own base_url; no untrusted party supplies a hostname. Fixed only in 3.16.0."
+  - vulnerability: CVE-2026-107784
+    package: { name: python, version: 3.14.11 }
+    reason: "2026-12-12 ash: tarfile extraction filters on Windows drive-relative paths. Linux image, and Fauxbus never imports tarfile. Fixed only in 3.16.0."
+  - vulnerability: CVE-2026-115559
+    package: { name: python, version: 3.14.11 }
+    reason: "2026-12-12 ash: imaplib STARTTLS read-buffer injection. Fauxbus never imports imaplib (absent from sys.modules in the image). Fixed only in 3.16.0."
+  - vulnerability: CVE-2026-115791
+    package: { name: python, version: 3.14.11 }
+    reason: "2026-12-12 ash: tarfile/zipfile command-line interface. Fauxbus never runs either CLI or imports either module. Fixed only in 3.16.0."
 
-  # --- SQLite: Alpine 3.53.4-r0, no Alpine fix yet ---------------------
+  # --- SQLite: Alpine 3.54.1-r0, no Alpine fix yet ---------------------
   # sqlite-libs is in the image only because the python base installs
-  # it for the stdlib sqlite3 module (`apk info -r` names only
-  # .python-rundeps).  Fauxbus keeps state in memory and never imports
-  # sqlite3: checked 2026-11-07 inside the built image, importing every
-  # fauxbus module leaves sqlite3, _sqlite3 and dbm.sqlite3 out of
-  # sys.modules, and there is no sqlite3 CLI for the .recover bug to
-  # reach.  Every one of these needs an attacker-supplied database or
-  # SQL, and Fauxbus opens neither.  Alpine's 3.54 build will change the
-  # version and expire all nine at once.
+  # it for the stdlib sqlite3 module.  Fauxbus keeps state in memory
+  # and never imports sqlite3 (absent from sys.modules in the 3.14
+  # image, 2026-12-12).  This one is the CLI's .recover command, and
+  # the image has no sqlite3 CLI.  The other eight from 3.53.4-r0 are
+  # fixed in 3.54.1-r0.
   - vulnerability: CVE-2026-119586
-    package: { name: sqlite-libs, version: 3.53.4-r0 }
-    reason: "2026-11-07 ash: sqlite3 CLI .recover command injection; no CLI in the image. Fauxbus never loads SQLite (sqlite3 absent from sys.modules in the image). No Alpine fix yet."
-  - vulnerability: CVE-2026-119379
-    package: { name: sqlite-libs, version: 3.53.4-r0 }
-    reason: "2026-11-07 ash: session-extension changeset overflow. Fauxbus never loads SQLite (sqlite3 absent from sys.modules in the image). No Alpine fix yet."
-  - vulnerability: CVE-2026-119374
-    package: { name: sqlite-libs, version: 3.53.4-r0 }
-    reason: "2026-11-07 ash: FTS5 secure-delete overflow. Fauxbus never loads SQLite (sqlite3 absent from sys.modules in the image). No Alpine fix yet."
-  - vulnerability: CVE-2026-119373
-    package: { name: sqlite-libs, version: 3.53.4-r0 }
-    reason: "2026-11-07 ash: FTS5 prefix-merge overflow. Fauxbus never loads SQLite (sqlite3 absent from sys.modules in the image). No Alpine fix yet."
-  - vulnerability: CVE-2026-119378
-    package: { name: sqlite-libs, version: 3.53.4-r0 }
-    reason: "2026-11-07 ash: R-Tree use-after-free. Fauxbus never loads SQLite (sqlite3 absent from sys.modules in the image). No Alpine fix yet."
-  - vulnerability: CVE-2026-119375
-    package: { name: sqlite-libs, version: 3.53.4-r0 }
-    reason: "2026-11-07 ash: WAL page-cache disclosure. Fauxbus never loads SQLite (sqlite3 absent from sys.modules in the image). No Alpine fix yet."
-  - vulnerability: CVE-2026-119371
-    package: { name: sqlite-libs, version: 3.53.4-r0 }
-    reason: "2026-11-07 ash: CTE depth stack exhaustion. Fauxbus never loads SQLite (sqlite3 absent from sys.modules in the image). No Alpine fix yet."
-  - vulnerability: CVE-2026-119376
-    package: { name: sqlite-libs, version: 3.53.4-r0 }
-    reason: "2026-11-07 ash: COLLATE depth stack exhaustion. Fauxbus never loads SQLite (sqlite3 absent from sys.modules in the image). No Alpine fix yet."
-  - vulnerability: CVE-2026-119591
-    package: { name: sqlite-libs, version: 3.53.4-r0 }
-    reason: "2026-11-07 ash: count-of-view stack exhaustion. Fauxbus never loads SQLite (sqlite3 absent from sys.modules in the image). No Alpine fix yet."
-  - vulnerability: CVE-2026-119372
-    package: { name: sqlite-libs, version: 3.53.4-r0 }
-    reason: "2026-11-07 ash: FTS3 snippet use-after-free. Fauxbus never loads SQLite (sqlite3 absent from sys.modules in the image). No Alpine fix yet."
+    package: { name: sqlite-libs, version: 3.54.1-r0 }
+    reason: "2026-12-12 ash: sqlite3 CLI .recover command injection; no CLI in the image, and Fauxbus never loads SQLite. No Alpine fix yet."

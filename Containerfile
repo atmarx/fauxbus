@@ -8,7 +8,7 @@
 # `-f Containerfile`, or in compose:
 #   build: { context: ., dockerfile: Containerfile }
 
-FROM python:3.13-slim AS build
+FROM python:3.14-slim AS build
 WORKDIR /src
 COPY pyproject.toml README.md LICENSE ./
 COPY src ./src
@@ -45,7 +45,13 @@ RUN pip install --no-cache-dir cyclonedx-bom \
 # decision.  musl versus glibc does not matter to code that never links
 # against either.  The build stage stays on slim — nothing from it ships
 # but the wheel and the SBOM.
-FROM python:3.13-alpine
+#
+# Moved 3.13 -> 3.14 on 2026-12-12, for the same reason: a fresh scan of
+# python:3.13-alpine (3.13.18) found CVE-2026-124249, fixed in 3.14.11
+# and in no 3.13 release.  The rule in .grype.yaml is "rebuild if a fix
+# exists, ack only if none does", and a minor-version bump of a
+# stdlib-only app is a rebuild.  The suite was green on 3.14.11 first.
+FROM python:3.14-alpine
 
 LABEL org.opencontainers.image.title="fauxbus" \
       org.opencontainers.image.description="A wire-level fake of the Globus API for E2E testing.  Independent test tool, not affiliated with Globus." \

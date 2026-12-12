@@ -32,7 +32,7 @@ So, until the first recording session is possible:
 ## 1. Green, current, coordinated
 
 - [ ] CI green on `main` — lint, conformance-enforced suite, and wheel
-      across 3.11/3.12/3.13, plus the image build-and-boot step.
+      across 3.11/3.12/3.13/3.14, plus the image build-and-boot step.
 - [ ] SPEC.md changelog carries an entry for this version.
 - [ ] **The re-pin handshake.**  Downstream consumers may pin fauxbus
       in more than one place (the first consumer pins it twice: once
