@@ -18,3 +18,8 @@ venv/
 
 # CI hands the built image to the scan step through the workspace.
 fauxbus-image.tar
+
+# The conformance checker's reports.  They are scrubbed, but they are
+# still one person's account, so sharing one should be a decision
+# (attach it to an issue) and not an accident of `git add .`.
+conformance/reports/

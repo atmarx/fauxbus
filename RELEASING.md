@@ -9,16 +9,23 @@ time in the world.
 SPEC's conformance tether has two legs: Fauxbus on every CI run (live
 since SPEC v0.2.5 — the *spec's* version counter, not a package tag,
 and this file names both kinds within a few lines of each other), and
-the real Globus service, env-gated, before each release.  The second
-leg needs a sacrificial tenancy, and **none exists anywhere yet** —
-dev deliberately has no Globus tenancy (that absence is why fauxbus is
-load-bearing for its first consumer).
+the real Globus service, before each release.  The second leg used to
+need a sacrificial tenancy, and none exists.  Dev deliberately has no
+Globus tenancy, and that absence is why Fauxbus is load-bearing for its
+first consumer.  **Since 2026-12-12 it doesn't need one.**
+`conformance/check.py` runs the session with anyone's own app
+registration (conformance/README.md).  No report has come back yet.
+Whether a run is now release-blocking is Andrew's call, asked
+2026-12-12.  The last bullet below says it should be, now that a run is
+possible.
 
-So, until the first recording session is possible:
+So, until the first recording session comes back:
 
 - Every release ships with the **PROVISIONAL inventory** in its release
   notes.  Generate it: `grep -rn PROVISIONAL src/ | wc -l`.  The batch
-  membership response document is the standing #1.  Pipe to `wc -l`
+  membership response's *failure* entries are the standing #1 (SPEC
+  recording list item 34).  Its success entries were recorded by
+  globus-sdk 4.11.0.  Pipe to `wc -l`
   rather than counting the listing by eye: cutting 0.2.0 turned up a
   count of "10" that was really the length of a `| head`, reported
   twice before the release notes forced it to be checked.  Sanity-check

@@ -1425,12 +1425,29 @@ service and the fake ever answer differently, this suite is where it shows
 and a divergence is a release-blocking bug in Fauxbus, not in the caller.
 
 **Where it stands: one leg of two.**  The Fauxbus leg runs on every CI
-push.  The real-service leg has never run, because it needs a
-sacrificial tenancy and none exists yet.  Until one does, each release
-ships its PROVISIONAL inventory in its notes instead (RELEASING.md §0),
-and the recording list under "Recorded, documented, provisional" is the
-work that leg would do.  This paragraph exists because the one above
-read, for months, as if both legs were running.
+push.  The real-service leg has never run.  Until one does, each
+release ships its PROVISIONAL inventory in its notes instead
+(RELEASING.md §0), and the recording list under "Recorded, documented,
+provisional" is the work that leg would do.  This paragraph exists
+because the one above read, for months, as if both legs were running.
+
+**What changed on 2026-12-12: the leg no longer needs a tenancy.**  It
+was waiting for a shared sacrificial tenancy.  Andrew's reframe: anyone
+with a clone and their own Globus app registration can be the tenancy.
+`conformance/check.py` asks real Globus and an in-process Fauxbus the
+same questions through the same unmodified `UserApp` code, prints where
+they disagree, and writes a scrubbed report to attach to an issue (see
+`conformance/README.md`).  It reads your account but never changes it,
+except for one scratch group it creates and always deletes.  The only
+member it adds is you, and with `--second-identity`, a second identity
+of yours.  It never removes a last admin.  CI runs it Fauxbus-against-
+Fauxbus (`tests/test_conformance_checker.py`), so the machinery is
+tested even though the real side can only run in someone's hands.  The
+leg is still unrun until the first report comes back.  Field evidence,
+recorded so it isn't overstated: every project that has tested against
+Fauxbus has also run against real Globus, and Andrew reports no issues
+so far (2026-12-12).  That is consumers' code working on both sides, not
+a shape-by-shape comparison.
 
 ## Roadmap (after Groups earns its keep)
 
@@ -1735,6 +1752,40 @@ project imitates the API's behavior for local testing only, and the name is
 a confession, not an infringement: it's *faux*.
 
 ## Changelog
+
+- **0.7.0.dev0** (unreleased, 2026-12-12) — **The conformance checker:
+  the real-Globus leg, runnable from a clone.**  Andrew's design.
+  `conformance/check.py`, in the repo and not the package, signs you
+  in with your own native app registration, and asks real Globus and
+  an in-process Fauxbus the same 17 questions through identical
+  `UserApp` code.  It prints a side-by-side verdict per question, and
+  writes a scrubbed JSON report to `conformance/reports/`
+  (gitignored).
+  - **Reads**, never changed: userinfo, identities, my groups, and one
+    existing group with every include.
+  - **Writes**, on one scratch group: create, add yourself (to record
+    a failed batch entry, item 34), and with `--second-identity`
+    invite, accept, change role, read with two members (item 35),
+    remove, re-add (item 36), and leave.  Delete and read-back always
+    run.  It never removes a last admin, and never adds anyone but
+    you.
+  - **Comparison** is by shape: path to type, with timestamp *formats*
+    and enumerated values (status, role, code) kept.  For questions
+    run in two different worlds, values and null-versus-filled are
+    notes, not differences.
+  - **Scrubbing:** names, usernames, emails, organizations, provider
+    display names and group text become length-only placeholders.
+    UUIDs and emails become stable `uuid-N` and `person-N`, wherever
+    they appear in a string.
+  - **Refuses to run its real side** if the SDK is pointed elsewhere by
+    environment.
+  - `tests/test_conformance_checker.py` (11) runs it Fauxbus-against-
+    Fauxbus.  Writing that test caught a UUID inside an error's
+    `detail` text, so the scrubber now replaces ids and emails
+    anywhere in a string.
+  - The tether section, README and RELEASING.md §0 say what this
+    changes and what it doesn't: the leg is still unrun until a report
+    comes back.  432 tests.
 
 - **0.7.0.dev0** (unreleased, 2026-12-12) — **Batch membership actions
   answer the recorded long form, and the SDK contract moves to

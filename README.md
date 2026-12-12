@@ -62,8 +62,16 @@ injected 429.  Response shapes not yet backed by a recording are marked
 list is in [SPEC.md](SPEC.md), along with the full design.  Nothing is
 stable yet.
 
-`main` runs ahead of PyPI by one wording fix: the boot banner's list
-of imitated services, corrected here, lands in the next release.
+**Checking Fauxbus against real Globus.**  `conformance/check.py`, in
+the repo and not the package, asks real Globus and Fauxbus the same
+questions with your own app registration, and shows where they
+disagree.  See [conformance/README.md](conformance/README.md).  Reports
+are scrubbed of who you are, and they're the most useful issue anyone
+can file.
+
+`main` runs ahead of PyPI: the batch membership response's recorded
+long form, the globus-sdk 4.11.0 contract, a Python 3.14 container
+image, the conformance checker, and the boot banner's wording fix.
 [Changelog](SPEC.md#changelog).
 
 ## Fake, not mock
