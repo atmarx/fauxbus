@@ -15,9 +15,15 @@ Globus tenancy, and that absence is why Fauxbus is load-bearing for its
 first consumer.  **Since 2026-12-12 it doesn't need one.**
 `conformance/check.py` runs the session with anyone's own app
 registration (conformance/README.md).  No report has come back yet.
-Whether a run is now release-blocking is Andrew's call, asked
-2026-12-12.  The last bullet below says it should be, now that a run is
-possible.
+
+**A run is heavily recommended before a release, and never required**
+(Andrew, 2026-12-13).  Every run needs a person with a browser, an app
+registration and a spare half hour.  A gate like that gets skipped, or
+it holds a release hostage to somebody's calendar.  So the checklist
+asks for a run (§1) and records whether one happened.  It never waits
+for one.  What *is* binding: a disagreement a run turns up is a bug in
+Fauxbus, and it gets fixed or written into the release notes before
+the next tag.
 
 So, until the first recording session comes back:
 
@@ -31,16 +37,22 @@ So, until the first recording session comes back:
   twice before the release notes forced it to be checked.  Sanity-check
   it against the previous release's number too — markers do not fall
   off a codebase unrecorded, so a count that dropped is a miscount.
-- The moment a sacrificial tenancy exists, the recording session
-  becomes **release-blocking for every release after it becomes
-  possible**.  A gate nobody can run is worse than an honest gap —
-  but a gate somebody could run and didn't is just a gap.
+- Release notes say when the checker last ran against real Globus,
+  and on which SDK pin — or that it hasn't run since the last
+  release.  This file used to say the session would become
+  release-blocking the moment it was possible.  It became possible, and
+  Andrew ruled the other way.  The honest gap stays honest by being
+  stated, not by being gated.
 
 ## 1. Green, current, coordinated
 
 - [ ] CI green on `main` — lint, conformance-enforced suite, and wheel
       across 3.11/3.12/3.13/3.14, plus the image build-and-boot step.
 - [ ] SPEC.md changelog carries an entry for this version.
+- [ ] **Recommended, never required:** a real-Globus run of
+      `conformance/check.py --second-identity`, especially if the SDK
+      pin moved or a new surface shipped since the last run.  Either
+      way, the release notes say when it last ran (§0).
 - [ ] **The re-pin handshake.**  Downstream consumers may pin fauxbus
       in more than one place (the first consumer pins it twice: once
       as an application dependency, once in its deploy stack).  Hand

@@ -6,8 +6,16 @@ questions, using the same client code, and shows the answers side by side.  It r
 registration.  Nobody needs a shared Globus tenancy, and nobody's
 credentials leave their machine.
 
-It isn't part of the PyPI package.  You need it only if you're helping
-keep Fauxbus honest.
+It isn't part of the PyPI package.  Run it whenever you want to see
+for yourself that Fauxbus answers the way Globus does — before you
+trust it in your own project, or just because you're curious.  You don't
+need to take our word for it, and you don't need anyone's permission.
+
+Nothing ever *requires* a run — not a release, not a pull request.  It's
+heavily recommended whenever the SDK pin moves or Fauxbus imitates
+something new, because that's when a fake drifts.  If yours turns up a
+difference, the report is safe to attach to an issue (see "Sharing the
+report").
 
 ## What you need
 

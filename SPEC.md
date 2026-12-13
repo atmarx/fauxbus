@@ -1417,8 +1417,9 @@ test connects.
 ## The conformance tether
 
 The repo ships one test suite that runs against **two backends**: Fauxbus
-(every CI run) and the real Globus service (opt-in, env-gated, against a
-sacrificial group in a real tenancy — run before each release).  Every
+(every CI run) and the real Globus service (`conformance/check.py`, run from a clone by anyone with their own
+app registration — heavily recommended before each release, never
+required).  Every
 recorded behavior Fauxbus imitates gets a conformance case.  If the real
 service and the fake ever answer differently, this suite is where it shows
 — it is the mechanism that keeps Fauxbus from becoming someone's fiction,
@@ -1448,6 +1449,12 @@ recorded so it isn't overstated: every project that has tested against
 Fauxbus has also run against real Globus, and Andrew reports no issues
 so far (2026-12-12).  That is consumers' code working on both sides, not
 a shape-by-shape comparison.
+
+**Recommended, never required (2026-12-13).**  Andrew's ruling: a real
+run never blocks a release.  It needs a person at a browser, and a gate
+that waits on someone's calendar gets skipped or resented.  Release notes
+say when it last ran instead.  A disagreement a run *finds* is still a
+Fauxbus bug, by the rule above.
 
 ## Roadmap (after Groups earns its keep)
 
@@ -1752,6 +1759,15 @@ project imitates the API's behavior for local testing only, and the name is
 a confession, not an infringement: it's *faux*.
 
 ## Changelog
+
+- **0.7.0.dev0** (unreleased, 2026-12-13) — **The real-Globus run is
+  heavily recommended, never required.**  Andrew's ruling on the
+  question the checker raised.  RELEASING.md §0 had said the session
+  becomes release-blocking the moment it's possible.  It's possible now,
+  and the ruling is the other way.  §1 gains a recommended (unchecked-OK)
+  run; the release notes say when it last ran and on which pin.  A
+  disagreement a run turns up is still a Fauxbus bug, fixed or noted
+  before the next tag.  Docs only.
 
 - **0.7.0.dev0** (unreleased, 2026-12-12) — **The conformance checker:
   the real-Globus leg, runnable from a clone.**  Andrew's design.
