@@ -101,6 +101,28 @@ their own, like your organization against the stand-in's.
 Exit status: 0 if everything matched, 1 if anything differed, 2 if
 cleanup failed.
 
+## When your code works on Fauxbus and fails on Globus
+
+The checker is also a quick way to split a Globus problem in half.  It
+makes the same SDK calls your code probably does.  Run it (with your
+own app's client id, if your app is a native one) and see which half
+the problem lives in:
+
+- **The checker can't sign you in, or its Globus column fails across
+  the board** (401s, 403s, a consent error): it's your setup, not your
+  code and not Fauxbus.  Check the app registration (the checker needs
+  a native app) and which identity you signed in with.
+- **Every question matches**: Globus and Fauxbus agree on everything
+  the checker asks.  The difference is in something it doesn't ask —
+  another scope, a confidential client, a call Fauxbus doesn't imitate.
+  Compare that call by hand; the report's scrubbed Globus bodies show
+  you what real Globus sent.
+- **A question DIFFERS**: you may have found the reason, and it's a
+  Fauxbus bug either way.  Attach the report to an issue.
+
+It only asks its own seventeen questions with its own scopes, so a
+clean run narrows the problem down rather than ruling Globus out.
+
 ## Sharing the report
 
 The checker writes a JSON report to `conformance/reports/` (gitignored).

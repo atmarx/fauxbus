@@ -1767,7 +1767,10 @@ a confession, not an infringement: it's *faux*.
   and the ruling is the other way.  §1 gains a recommended (unchecked-OK)
   run; the release notes say when it last ran and on which pin.  A
   disagreement a run turns up is still a Fauxbus bug, fixed or noted
-  before the next tag.  Docs only.
+  before the next tag.  The checker's README gains two uses Andrew
+  named: run it to verify Fauxbus for yourself, and run it to split a
+  Globus problem in half (your setup, something the checker doesn't
+  ask, or a Fauxbus difference).  Docs only.
 
 - **0.7.0.dev0** (unreleased, 2026-12-12) — **The conformance checker:
   the real-Globus leg, runnable from a clone.**  Andrew's design.
